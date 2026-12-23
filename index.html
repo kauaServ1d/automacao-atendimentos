@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Automação de Atendimentos — chatbot com fluxos automáticos, fila com prioridade, respostas rápidas e métricas. Projeto em HTML, CSS e JavaScript puro, modo demo com localStorage.">
+  <title>Automação de Atendimentos — Central</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◉</span>
+      <div>
+        <h1>Automação de Atendimentos</h1>
+        <p>Central de atendimento com chatbot</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="badge-demo" title="Os dados ficam apenas no seu navegador">Modo demo · localStorage</span>
+      <button id="btnNovaConversa" class="btn btn-primary" type="button">+ Nova conversa</button>
+      <button id="btnReset" class="btn btn-ghost" type="button">Restaurar demo</button>
+    </div>
+  </header>
+
+  <!-- Métricas -->
+  <section class="metrics" aria-label="Métricas do atendimento">
+    <article class="metric"><span class="metric-label">Atendimentos hoje</span><strong id="mHoje">0</strong><small>conversas criadas hoje</small></article>
+    <article class="metric"><span class="metric-label">Na fila</span><strong id="mFila">0</strong><small>aguardando humano</small></article>
+    <article class="metric"><span class="metric-label">Tempo médio (simulado)</span><strong id="mTempo">—</strong><small>primeira resposta do bot</small></article>
+    <article class="metric"><span class="metric-label">Resolvidos pelo bot</span><strong id="mBot">0</strong><small id="mBotPct">0% do total resolvido</small></article>
+    <article class="metric"><span class="metric-label">Resolvidos por humano</span><strong id="mHumano">0</strong><small id="mHumanoPct">0% do total resolvido</small></article>
+  </section>
+
+  <!-- Navegação mobile -->
+  <nav class="mobile-tabs" aria-label="Seções">
+    <button type="button" data-view="conversas" class="tab active">Conversas</button>
+    <button type="button" data-view="chat" class="tab">Chat</button>
+    <button type="button" data-view="automacoes" class="tab">Automações</button>
+  </nav>
+
+  <main class="layout">
+    <!-- Esquerda: conversas / fila -->
+    <aside class="panel panel-left view-conversas" aria-label="Lista de conversas e fila">
+      <div class="panel-head">
+        <h2>Conversas</h2>
+        <span id="contadorConversas" class="pill">0</span>
+      </div>
+      <label class="search">
+        <span class="sr-only">Buscar conversa</span>
+        <input id="busca" type="search" placeholder="Buscar por nome ou assunto…">
+      </label>
+      <div class="filters" role="group" aria-label="Filtrar por status">
+        <button type="button" class="chip active" data-filtro="todas">Todas</button>
+        <button type="button" class="chip" data-filtro="bot">Com o bot</button>
+        <button type="button" class="chip" data-filtro="fila">Na fila</button>
+        <button type="button" class="chip" data-filtro="humano">Com humano</button>
+        <button type="button" class="chip" data-filtro="resolvido">Resolvidas</button>
+      </div>
+      <p class="hint">A fila é ordenada por prioridade (alta → baixa) e depois pela espera mais longa.</p>
+      <ul id="listaConversas" class="conversation-list"></ul>
+      <p id="listaVazia" class="empty" hidden>Nenhuma conversa neste filtro.</p>
+    </aside>
+
+    <!-- Meio: chat -->
+    <section class="panel panel-center view-chat" aria-label="Conversa selecionada">
+      <div id="chatVazio" class="chat-empty">
+        <h2>Selecione uma conversa</h2>
+        <p>Ou crie uma nova para testar o chatbot: ele responde pelo menu de opções e por palavras-chave como <em>preço</em>, <em>horário</em>, <em>agendar</em> e <em>humano</em>.</p>
+        <button id="btnNovaConversa2" class="btn btn-primary" type="button">+ Nova conversa de teste</button>
+      </div>
+
+      <div id="chatArea" hidden>
+        <div class="chat-head">
+          <div class="avatar" id="chatAvatar" aria-hidden="true">?</div>
+          <div class="chat-head-info">
+            <h2 id="chatNome">—</h2>
+            <p id="chatMeta">—</p>
+          </div>
+          <div class="chat-head-actions">
+            <label class="inline-label">Prioridade
+              <select id="selPrioridade">
+                <option value="alta">Alta</option>
+                <option value="media">Média</option>
+                <option value="baixa">Baixa</option>
+              </select>
+            </label>
+            <button id="btnAssumir" class="btn btn-ghost" type="button">Assumir (humano)</button>
+            <button id="btnResolver" class="btn btn-ghost" type="button">Marcar resolvido</button>
+          </div>
+        </div>
+
+        <div id="mensagens" class="messages" aria-live="polite"></div>
+
+        <div id="menuOpcoes" class="quick-options" aria-label="Opções do menu do bot"></div>
+
+        <form id="formMensagem" class="composer">
+          <label class="sr-only" for="inputMensagem">Mensagem</label>
+          <input id="inputMensagem" type="text" autocomplete="off"
+                 placeholder="Digite como cliente… ex.: qual o preço? / quero agendar / falar com humano">
+          <button class="btn btn-primary" type="submit">Enviar</button>
+        </form>
+        <p class="hint composer-hint">Você digita como cliente. Se a conversa estiver “com humano”, use as respostas rápidas ao lado para responder como atendente.</p>
+      </div>
+    </section>
+
+    <!-- Direita: automações -->
+    <aside class="panel panel-right view-automacoes" aria-label="Painel de automações">
+      <div class="panel-head"><h2>Automações</h2></div>
+
+      <section class="block">
+        <h3>Fluxos do chatbot</h3>
+        <ul class="flow-list" id="listaFluxos"></ul>
+        <p class="hint">O bot reconhece o número do menu e palavras-chave (preço, horário, agendar, endereço, pagamento, humano…).</p>
+      </section>
+
+      <section class="block">
+        <h3>Respostas rápidas</h3>
+        <p class="hint">Clique para enviar como atendente na conversa selecionada (assume o atendimento).</p>
+        <div id="respostasRapidas" class="templates"></div>
+        <form id="formTemplate" class="template-form">
+          <label class="sr-only" for="novoTemplateTitulo">Título do modelo</label>
+          <input id="novoTemplateTitulo" type="text" placeholder="Título do modelo" maxlength="40">
+          <label class="sr-only" for="novoTemplateTexto">Texto do modelo</label>
+          <textarea id="novoTemplateTexto" rows="2" placeholder="Texto da mensagem…"></textarea>
+          <button class="btn btn-ghost" type="submit">Adicionar modelo</button>
+        </form>
+      </section>
+
+      <section class="block">
+        <h3>Como funciona</h3>
+        <ol class="steps">
+          <li>Cliente inicia e recebe o menu automático.</li>
+          <li>O bot resolve dúvidas simples (preços, horários, agendamento).</li>
+          <li>Se pedir humano ou o bot não entender 2 vezes, entra na fila com prioridade.</li>
+          <li>Atendente assume, usa respostas rápidas e marca como resolvido.</li>
+        </ol>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <p>Projeto de estudo/portfólio em modo demo — nenhum dado sai do navegador (localStorage). Feito por Kauã Silva de Souza Levino.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="js/app.js"></script>
+</body>
+</html>
